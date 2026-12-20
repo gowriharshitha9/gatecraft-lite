@@ -3,13 +3,13 @@
 An interactive fixed-grid digital logic simulator built using **pure Vanilla HTML5, CSS3, SVG, and ES6+ JavaScript** with zero graph or canvas libraries. GateCraft lets users place, snap, wire, and simulate `AND`, `OR`, `NOT`, `XOR`, `NOR`, `Toggle Input`, `Clock Pulse`, and `LED Output` components using a **double-buffered tick evaluation loop** that safely runs stateful feedback circuits like a 2-gate NOR SR-Latch and 3-gate Ring Oscillator without stack overflows.
 
 - **Repository:** https://github.com/gowriharshitha9/gatecraft-lite
-- **Live Demo:** [PASTE_YOUR_VERCEL_LINK_HERE]
+- **Live Demo:** [https://gatecraft-lite-six.vercel.app]
 
 ---
 
 ## Preview & Demo
 
-- **Screen Recording:** [Watch Demo Video](PASTE_YOUR_GOOGLE_DRIVE_LINK_HERE)
+- **Screen Recording:** [Watch Demo Video](https://drive.google.com/file/d/1eQL1NvZ6_L7JZXVA3zRxoZOpTjfZvf0H/view?usp=sharing)
 
 ---
 
