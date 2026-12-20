@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GateCraft (Lite) — Digital Logic Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="ide-shell">
+    <!-- Top Simulation & File Bar -->
+    <header class="top-toolbar">
+      <div class="brand-group">
+        <span class="badge-pill">DOUBLE-BUFFERED TICK ENGINE · SVG + DOM</span>
+        <h1>GateCraft <span class="lite-badge">Lite</span></h1>
+      </div>
+
+      <!-- Tick Simulation Controls -->
+      <div class="sim-controls" role="group" aria-label="Simulation controls">
+        <button type="button" id="playPauseBtn" class="btn btn-primary" aria-pressed="true">
+          Pause
+        </button>
+        <button type="button" id="stepTickBtn" class="btn btn-secondary" title="Advance exactly 1 discrete tick">
+          Step Tick
+        </button>
+        <label class="speed-control" for="tickSpeedSelect">
+          <span>Speed</span>
+          <select id="tickSpeedSelect" aria-label="Simulation tick speed">
+            <option value="500">2 Hz (Slow)</option>
+            <option value="200" selected>5 Hz (Normal)</option>
+            <option value="80">12.5 Hz (Fast)</option>
+            <option value="30">33 Hz (Turbo)</option>
+          </select>
+        </label>
+        <div class="tick-readout">
+          <span class="tick-label">TICK</span>
+          <code id="tickCounter">0000</code>
+        </div>
+      </div>
+
+      <!-- Presets & JSON Persistence -->
+      <div class="file-controls">
+        <div class="preset-group" role="group" aria-label="Circuit presets">
+          <button type="button" id="presetSrLatchBtn" class="btn btn-preset" title="Load 2-gate NOR SR-Latch feedback circuit">
+            Preset: SR-Latch
+          </button>
+          <button type="button" id="presetHalfAdderBtn" class="btn btn-preset" title="Load XOR + AND Half Adder">
+            Preset: Half Adder
+          </button>
+          <button type="button" id="presetOscillatorBtn" class="btn btn-preset" title="Load 3-NOT feedback oscillator">
+            Preset: Oscillator
+          </button>
+        </div>
+
+        <button type="button" id="exportJsonBtn" class="btn btn-secondary">Export JSON</button>
+        <button type="button" id="importJsonBtn" class="btn btn-secondary">Import JSON</button>
+        <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+        <button type="button" id="clearBoardBtn" class="btn btn-danger">Clear</button>
+      </div>
+    </header>
+
+    <!-- Main Workbench Split -->
+    <div class="workbench-body">
+      <!-- Left Component Palette -->
+      <aside class="palette-sidebar" aria-label="Logic components palette">
+        <div class="palette-section">
+          <h2 class="sidebar-heading">I/O &amp; Sources</h2>
+          <button type="button" class="component-btn" data-type="INPUT">
+            <span class="comp-chip io">IN</span>
+            <span>Toggle Input</span>
+          </button>
+          <button type="button" class="component-btn" data-type="CLOCK">
+            <span class="comp-chip io">CLK</span>
+            <span>Clock Pulse</span>
+          </button>
+          <button type="button" class="component-btn" data-type="OUTPUT">
+            <span class="comp-chip out">LED</span>
+            <span>LED Output</span>
+          </button>
+        </div>
+
+        <div class="palette-section">
+          <h2 class="sidebar-heading">Logic Gates</h2>
+          <button type="button" class="component-btn" data-type="AND">
+            <span class="comp-chip gate">AND</span>
+            <span>AND Gate (2-In)</span>
+          </button>
+          <button type="button" class="component-btn" data-type="OR">
+            <span class="comp-chip gate">OR</span>
+            <span>OR Gate (2-In)</span>
+          </button>
+          <button type="button" class="component-btn" data-type="NOT">
+            <span class="comp-chip gate">NOT</span>
+            <span>NOT Inverter</span>
+          </button>
+          <button type="button" class="component-btn" data-type="XOR">
+            <span class="comp-chip gate">XOR</span>
+            <span>XOR Gate (2-In)</span>
+          </button>
+          <button type="button" class="component-btn" data-type="NOR">
+            <span class="comp-chip gate">NOR</span>
+            <span>NOR Gate (2-In)</span>
+          </button>
+        </div>
+
+        <div class="help-card">
+          <strong>Quick Controls</strong>
+          <ul>
+            <li>Click a component above to spawn on grid</li>
+            <li>Drag gate body to snap to 24px grid</li>
+            <li>Click <b>Output Pin (right)</b> → <b>Input Pin (left)</b> to wire</li>
+            <li>Click any wire to delete it</li>
+            <li>Click <b>×</b> on a gate to remove gate + wires</li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Right Fixed-Grid Circuit Board + Live Timing Analyzer -->
+      <main class="canvas-column">
+        <div class="board-scroll-wrap" id="boardScrollWrap">
+          <div id="circuitBoard" class="circuit-board" aria-label="Fixed-grid digital logic workspace">
+            <!-- SVG Layer for Bezier Wires & Live Preview Wire -->
+            <svg id="wireLayer" class="wire-layer" width="1248" height="720" aria-hidden="true">
+              <g id="wiresGroup"></g>
+              <path id="pendingWirePath" class="pending-wire hidden" d="" />
+            </svg>
+
+            <!-- DOM Gate Nodes Container -->
+            <div id="nodesLayer" class="nodes-layer"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Live Logic Analyzer / Square-Wave Timing Diagram -->
+        <section class="timing-panel" aria-label="Live signal timing diagram">
+          <div class="timing-header">
+            <span class="timing-title">LIVE LOGIC ANALYZER (SQUARE-WAVE TIMING DIAGRAM)</span>
+            <span id="statusBanner" class="status-text" aria-live="polite">Simulation running · Auto-saved</span>
+          </div>
+          <canvas id="timingCanvas" width="1180" height="92"></canvas>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
