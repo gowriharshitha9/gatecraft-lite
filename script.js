@@ -14,7 +14,6 @@
   const STORAGE_KEY = "gatecraft_lite_circuit_v1";
   const MAX_WAVEFORM_SAMPLES = 90;
 
-  // Component Port Definitions
   const COMPONENT_SPECS = {
     INPUT: { label: "INPUT", inputs: 0, outputs: 1 },
     CLOCK: { label: "CLOCK", inputs: 0, outputs: 1 },
@@ -26,7 +25,6 @@
     NOR: { label: "NOR", inputs: 2, outputs: 1 }
   };
 
-  // DOM References
   const dom = {
     playPauseBtn: document.getElementById("playPauseBtn"),
     stepTickBtn: document.getElementById("stepTickBtn"),
@@ -51,29 +49,24 @@
     timingCanvas: document.getElementById("timingCanvas")
   };
 
-  // Circuit & Simulation State
   const state = {
-    gates: new Map(), // gateId -> { id, numericId, type, x, y, manualState, outputValue, inputPinIds, outputPinId }
-    wires: new Map(), // wireId -> { id, numericId, fromGateId, fromPinId, toGateId, toPinId, value }
-    pinValues: new Map(), // pinId -> 0 | 1 (committed buffer for current tick)
+    gates: new Map(),
+    wires: new Map(),
+    pinValues: new Map(),
     nextIdCounter: 1,
 
-    // Simulation Loop Controls
     isRunning: true,
     tickCount: 0,
     tickIntervalMs: 200,
     simTimerId: null,
 
-    // Wiring & Dragging Interaction State
-    pendingSourcePin: null, // { gateId, pinId }
-    draggingGate: null, // { gateId, offsetX, offsetY }
-
-    // Live Timing Diagram History: gateId -> Array<0|1>
+    pendingSourcePin: null,
+    draggingGate: null,
     waveformHistory: new Map()
   };
 
   /* =========================================================
-     1. Boolean Gate Evaluation & Double-Buffered Tick Engine
+     1. Double-Buffered Tick Engine
      ========================================================= */
 
   function evaluateGateLogic(gate, inputs, tickNumber) {
@@ -103,14 +96,12 @@
     state.tickCount += 1;
     const nextOutputs = new Map();
 
-    // PHASE 1: Evaluate all gates purely from the previous tick's committed pin buffer
     for (const gate of state.gates.values()) {
       const inputs = gate.inputPinIds.map((pinId) => state.pinValues.get(pinId) ?? 0);
       const result = evaluateGateLogic(gate, inputs, state.tickCount);
       nextOutputs.set(gate.id, result);
     }
 
-    // PHASE 2: Commit next buffer to gate outputs, output pins, wires, and input pins
     const nextPinValues = new Map();
 
     for (const [gateId, outputVal] of nextOutputs.entries()) {
@@ -123,14 +114,12 @@
       }
     }
 
-    // Reset all input pins to 0 before propagating driven wire values
     for (const gate of state.gates.values()) {
       for (const inPinId of gate.inputPinIds) {
         nextPinValues.set(inPinId, 0);
       }
     }
 
-    // Propagate committed output values across every wire into destination input pins
     for (const wire of state.wires.values()) {
       const drivenVal = nextOutputs.get(wire.fromGateId) ?? 0;
       wire.value = drivenVal;
@@ -169,7 +158,7 @@
   }
 
   /* =========================================================
-     2. Gate & Wire Graph Management (Creation, Drag, Deletion)
+     2. Gate & Wire Graph Management
      ========================================================= */
 
   function allocateNumericId() {
@@ -224,11 +213,10 @@
 
   function connectPins(fromGateId, fromPinId, toGateId, toPinId) {
     if (fromGateId === toGateId) {
-      setStatus("Cannot wire a gate directly to itself without a second gate");
+      setStatus("Cannot wire a gate directly to itself");
       return null;
     }
 
-    // Remove any existing wire already feeding this input pin
     for (const [existingWireId, existingWire] of state.wires.entries()) {
       if (existingWire.toPinId === toPinId) {
         deleteWire(existingWireId, false);
@@ -411,35 +399,54 @@
 
     node.appendChild(center);
 
+    // Input Pins (Left Edge) — handles both click-to-connect and drag-drop
     gate.inputPinIds.forEach((pinId, idx) => {
       const pin = document.createElement("div");
       pin.id = pinId;
       pin.className = "pin pin-in";
-      pin.title = `Input Pin ${idx + 1} (Click after selecting an output pin)`;
+      pin.dataset.gateId = gate.id;
+      pin.dataset.pinId = pinId;
+      pin.dataset.pinRole = "in";
+      pin.title = `Input Pin ${idx + 1}`;
       const topOffset = gate.inputPinIds.length === 1 ? 29 : idx === 0 ? 18 : 44;
       pin.style.top = `${topOffset}px`;
 
-      pin.addEventListener("pointerdown", (e) => e.stopPropagation());
-      pin.addEventListener("click", (e) => {
+      pin.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
+        e.preventDefault();
         handleInputPinClick(gate.id, pinId);
       });
+
+      pin.addEventListener("pointerup", (e) => {
+        e.stopPropagation();
+        if (state.pendingSourcePin && state.pendingSourcePin.gateId !== gate.id) {
+          handleInputPinClick(gate.id, pinId);
+        }
+      });
+
+      pin.addEventListener("click", (e) => e.stopPropagation());
 
       node.appendChild(pin);
     });
 
+    // Output Pin (Right Edge)
     if (gate.outputPinId) {
       const outPin = document.createElement("div");
       outPin.id = gate.outputPinId;
       outPin.className = "pin pin-out";
-      outPin.title = "Output Pin (Click to start wire)";
+      outPin.dataset.gateId = gate.id;
+      outPin.dataset.pinId = gate.outputPinId;
+      outPin.dataset.pinRole = "out";
+      outPin.title = "Output Pin";
       outPin.style.top = "29px";
 
-      outPin.addEventListener("pointerdown", (e) => e.stopPropagation());
-      outPin.addEventListener("click", (e) => {
+      outPin.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
+        e.preventDefault();
         handleOutputPinClick(gate.id, gate.outputPinId);
       });
+
+      outPin.addEventListener("click", (e) => e.stopPropagation());
 
       node.appendChild(outPin);
     }
@@ -483,6 +490,7 @@
     path.id = wire.id;
     path.setAttribute("class", `wire-path ${wire.value ? "high" : ""}`);
 
+    path.addEventListener("pointerdown", (e) => e.stopPropagation());
     path.addEventListener("click", (e) => {
       e.stopPropagation();
       deleteWire(wire.id, true);
@@ -578,19 +586,19 @@
     const start = getPinCoordinates(gate, pinId);
     dom.pendingWirePath.setAttribute("d", buildBezierPath(start.x, start.y, start.x, start.y));
     dom.pendingWirePath.classList.remove("hidden");
-    setStatus("Select a target Input Pin (left edge) to complete wire...");
+    setStatus("Now click any left-side Input Pin to connect wire");
   }
 
   function handleInputPinClick(toGateId, toPinId) {
     if (!state.pendingSourcePin) {
-      setStatus("Click an Output Pin (right edge) first to start a wire");
+      setStatus("Click a right-side Output Pin first");
       return;
     }
 
     const { gateId: fromGateId, pinId: fromPinId } = state.pendingSourcePin;
     cancelPendingWire();
     connectPins(fromGateId, fromPinId, toGateId, toPinId);
-    setStatus("Wire connected");
+    setStatus("Wire connected!");
   }
 
   function cancelPendingWire() {
@@ -604,7 +612,7 @@
   }
 
   /* =========================================================
-     5. Live Square-Wave Timing Diagram (Logic Analyzer)
+     5. Live Square-Wave Timing Diagram
      ========================================================= */
 
   function recordWaveformSamples() {
@@ -915,10 +923,13 @@
       }
     });
 
-    dom.circuitBoard.addEventListener("click", () => {
-      if (state.pendingSourcePin) {
-        cancelPendingWire();
-        setStatus("Wire cancelled");
+    // Only cancel wire when clicking directly on empty grid background
+    dom.circuitBoard.addEventListener("pointerdown", (e) => {
+      if (e.target === dom.circuitBoard || e.target === dom.wireLayer) {
+        if (state.pendingSourcePin) {
+          cancelPendingWire();
+          setStatus("Wire cancelled");
+        }
       }
     });
 
